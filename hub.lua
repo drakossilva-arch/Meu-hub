@@ -1,492 +1,566 @@
---[[
-	OBLIVION HUB | Loader direto (sem key)
-]]
+-- dry sfx | feito por dryy
+-- Nível do menu: Efeitos de pontuação, Cartões de jogador, Bolas, Uniformes + Extras (spoofers/diversos)
+-- Ícone flutuante azul "R" abre/fecha o menu (arraste para mover). RightShift também abre/fecha.
 
-local SERVER = "https://oblivion-hub-2.onrender.com"
-local DISCORD_INVITE = "https://discord.gg/aRMjMQSEV"
+Jogadores locais = jogo:ObterServiço("Jogadores")
+local RS = game:GetService("ReplicatedStorage")
+local UIS = game:GetService("UserInputService")
+local TS = game:GetService("TweenService")
+local lp = Players.LocalPlayer
 
-local ADMIN_SOUND_ID = ""
-local ADMIN_SOUND_URL = SERVER .. "/admin-intro.mp3"
-local ADMIN_SOUND_FILE = "OblivionHub_admin_intro_v4.mp3"
-local ADMIN_SOUND_VOLUME = 0.6
+ambiente local = (tipo(getgenv) == "função" e getgenv()) ou _G
+se type(env.DRYSFX_UNLOAD) == "function" então pcall(env.DRYSFX_UNLOAD) fim
 
-local CREATOR_SOUND_ID = ""
-local CREATOR_SOUND_URL = SERVER .. "/creator-intro.mp3"
-local CREATOR_SOUND_FILE = "OblivionHub_creator_intro.mp3"
-local CREATOR_SOUND_VOLUME = 0.6
+conexões locais = {}
+função local bind(sig, fn)
+	local c = sig:Connect(fn)
+	conns[#conns + 1] = c
+	retornar c
+fim
+local vivo = verdadeiro
 
-local Players = game:GetService("Players")
-local HttpService = game:GetService("HttpService")
-local StarterGui = game:GetService("StarterGui")
-local TweenService = game:GetService("TweenService")
-local UserInputService = game:GetService("UserInputService")
-
-local env = (getgenv and getgenv()) or _G
+função local nova(cls, props, parent)
+	local o = Instance.new(cls)
+	para k, v em pares(props) faça o[k] = v fim
+	o.Parent = pai
+	retornar o
+fim
+função local corner(o, r) retorna novo("UICorner", { CornerRadius = UDim.new(0, r) }, o) fim
+função local stroke(o, c, t)
+	retornar novo("UIStroke", { Color = c, Thickness = t ou 1, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, o)
+fim
+função local guiParent()
+	local p
+	pcall(function() p = (type(gethui) == "function" and gethui()) or game:GetService("CoreGui") end)
+	retornar p ou lp:WaitForChild("PlayerGui")
+fim
 
 local C = {
-	ink0 = Color3.fromRGB(4, 2, 10),
-	ink1 = Color3.fromRGB(10, 6, 20),
-	ink2 = Color3.fromRGB(16, 9, 31),
-	line = Color3.fromRGB(58, 32, 98),
-	ember = Color3.fromRGB(168, 85, 255),
-	emberHi = Color3.fromRGB(210, 140, 255),
-	emberLo = Color3.fromRGB(110, 40, 190),
-	bone = Color3.fromRGB(244, 239, 248),
-	ash = Color3.fromRGB(190, 176, 210),
-	smoke = Color3.fromRGB(140, 122, 168),
-	ok = Color3.fromRGB(86, 224, 146),
-	err = Color3.fromRGB(255, 82, 98),
+	bg = Color3.fromRGB(12, 17, 30),
+	painel = Color3.fromRGB(18, 24, 42),
+	elevado = Color3.fromRGB(28, 37, 62),
+	afundado = Color3.fromRGB(8, 12, 22),
+	acento = Color3.fromRGB(50, 115, 240),
+	linha = Color3.fromRGB(40, 62, 115),
+	texto = Color3.fromRGB(245, 248, 255),
+	sub = Color3.fromRGB(170, 185, 215),
+	vermelho = Color3.fromRGB(200, 50, 70),
+	verde = Color3.fromRGB(70, 190, 120),
 }
 
-local function notify(title, text)
+---------------------------------------------------------------- Introdução
+do
+	local sg = new("ScreenGui", { Name = "dryysplash", IgnoreGuiInset = true, ResetOnSpawn = false, DisplayOrder = 10000 }, guiParent())
+	-- tela preta amenize tudo
+	local preto = novo("Quadro", {
+		Tamanho = UDim2.fromScale(1, 1), CorFundo3 = Color3.new(0, 0, 0),
+		BackgroundTransparency = 0, BorderSizePixel = 0, Active = true,
+	}, sg)
+	-- texto bem grande (se ajusta ao tamanho da tela)
+	local big = new("TextLabel", {
+		PontoAncora = Vector2.new(0.5, 0.5), Posição = UDim2.fromScale(0.5, 0.5),
+		Tamanho = UDim2.fromScale(0.92, 0.4), Transparência de fundo = 1,
+		Fonte = Enum.Font.GothamBlack, TextScaled = true, TextColor3 = Color3.new(1, 1, 1),
+		TextTransparency = 1, Text = "Feito por seco",
+	}, preto)
+	novo("UITextSizeConstraint", { MaxTextSize = 200, MinTextSize = 20 }, grande)
+	local glow = new("UIStroke", { Color = C.accent, Thickness = 3, Transparency = 1 }, big)
+
+	-- tela preta por 2,5 segundos, com o texto aparecendo logo no começo
+	TS:Create(big, TweenInfo.new(0.3), { TextTransparency = 0 }):Play()
+	TS:Create(glow, TweenInfo.new(0.3), { Transparency = 0.2 }):Play()
+	task.wait(2.5)
+	TS:Create(big, TweenInfo.new(0.3), { TextTransparency = 1 }):Play()
+	TS:Create(glow, TweenInfo.new(0.3), { Transparency = 1 }):Play()
+	TS:Create(black, TweenInfo.new(0.3), { BackgroundTransparency = 1 }):Play()
+	task.wait(0.35)
+	sg:Destroy()
+fim
+
+---------------------------------------------------------------- Dados dos itens
+local CATS = { "EfeitoPontuação", "CartaJogador", "Bola", "Camisa" }
+local CAT_LABEL = { ScoreEffect = "Efeitos", PlayerCard = "Cartões de Jogador", Ball = "Bolas", Jersey = "Camisas" }
+itens locais = { ScoreEffect = {}, PlayerCard = {}, Ball = {}, Jersey = {} }
+local sel = { ScoreEffect = {}, PlayerCard = {}, Ball = {}, Jersey = {} } -- {id,name,pct}
+
+função local collect()
+	local ok, Item = pcall(require, RS.Content.Item)
+	local ents = RS.Content.Item:FindFirstChild("Entities")
+	se ok e type(Item) == "table" e Item.Type e ents então
+		para _, m em ipairs(ents:GetChildren()) faça
+			Se m:IsA("ModuleScript") então
+				local ok2, d = pcall(require, m)
+				se ok2 e type(d) == "table" e d.Type então
+					para _, gato em ipairs(CATS) faça
+						se d.Type == Item.Type[cat] então
+							local l = itens[cat]
+							l[#l + 1] = { id = m.Name, name = tostring(d.DisplayName or d.Name or m.Name) }
+						fim
+					fim
+				fim
+			fim
+		fim
+	fim
+	ativos locais = RS:FindFirstChild("Assets")
+	para _, gato em ipairs(CATS) faça
+		se #itens[cat] == ​​0 e ativos então
+			local f = assets:FindFirstChild(cat)
+			se f então
+				para _, c em ipairs(f:GetChildren()) faça
+					items[cat][#items[cat] + 1] = { id = c.Name, name = c.Name }
+				fim
+			fim
+		fim
+		tabela.sort(itens[cat], função(x, y) retorna x.nome:minúsculo() < y.nome:minúsculo() fim)
+	fim
+fim
+pcall (cobrar)
+
+função local pickFrom(cat)
+	local l = sel[cat]
+	se #l == 0 então retorne nil fim
+	total local = 0
+	para _, e em ipairs(l) faça total = total + e.pct fim
+	Se total <= 0 então retorne l[math.random(#l)].id fim
+	local r = math.random() * total
+	para _, e em ipairs(l) faça
+		r = r - e.pct
+		se r <= 0 então retorne e.id fim
+	fim
+	return l[#l].id
+fim
+
+---------------------------------------------------------------- Efeito de pontuação (HitGround)
+local HG = {}
+função local localInvolved(args)
+	nome local = lp.Nome
+	para i = 1, args.n faça
+		local v = args[i]
+		se v ~= nil e typeof(v) ~= "boolean" e typeof(v) ~= "number" e tostring(v) == name então
+			retornar verdadeiro
+		fim
+	fim
+	retornar falso
+fim
+função local myPoint(pos)
+	se typeof(pos) ~= "Vector3" então retorne falso fim
+	mapa local = espaço de trabalho:EncontrarPrimeiroFilho("Mapa")
+	tribunal local = mapa e mapa:FindFirstChild("Tribunal")
+	se for tribunal então
+		local half = court.Size * 0.5 + Vector3.new(2.5, 0, 2.5)
+		se math.abs(pos.X - court.Position.X) > half.X ou math.abs(pos.Z - court.Position.Z) > half.Z então
+			retornar falso
+		fim
+	fim
+	local net = map e map:FindFirstChild("BallCollideOnly") e map.BallCollideOnly:FindFirstChild("Net")
+	Se não for líquido, retorne verdadeiro. Fim.
+	local idx = lp.Team e lp.Team:GetAttribute("Index")
+	sinal local
+	se idx == 1 então sign = 1
+	senão se idx == 2 então sign = -1
+	outro
+		local root = lp.Character e lp.Character:FindFirstChild("HumanoidRootPart")
+		Se não for raiz, retorne verdadeiro.
+		sinal = (root.Position.Z < net.Position.Z) e 1 ou -1
+	fim
+	retornar (pos.Z - net.Position.Z) * sinal > 0
+fim
+
+função local wrapRemote(store, remote, handler)
+	Se store.own ou type(getconnections) ~= "function" então retorne store.own ~= nil fim
+	local ok, lista = pcall(getconnections, remote.OnClientEvent)
+	Se não estiver tudo bem ou o tipo (lista) for diferente de "tabela", retorne falso.
+	origem local = {}
+	para _, c em ipairs(lista) faça
+		se type(c.Function) == "function" então orig[#orig + 1] = c fim
+	fim
+	se #orig == 0 então retorne falso fim
+	para _, c em ipairs(orig) faça pcall(function() c:Disable() fim) fim
+	store.orig = orig
+	store.own = remote.OnClientEvent:Connect(function(...)
+		argumentos locais = tabela.pack(...)
+		pcall(handler, args)
+		para _, c em ipairs(orig) faça
+			tarefa.spawn(c.Function, tabela.unpack(args, 1, args.n))
+		fim
+	fim)
+	retornar verdadeiro
+fim
+função local unwrapRemote(store)
+	se store.own então store.own:Desconectar() store.own = nil fim
+	para _, c em ipairs(store.orig ou {}) faça pcall(function() c:Enable() fim) fim
+	store.orig = nil
+fim
+
+função local knitService(caminho)
+	local ok, r = pcall(function()
+		nó local = RS.Packages._Index["sleitnick_knit@1.7.0"].knit.Services
+		para _, n em ipairs(caminho) faça nó = nó[n] fim
+		nó de retorno
+	fim)
+	retornar ok e r ou nulo
+fim
+
+local effStore = {}
+função local ensureEffectHook()
+	Se effStore.own então retorne fim
+	local remoto = knitService({ "BallService", "RE", "HitGround" })
+	Se não for remoto, retorne ao fim.
+	wrapRemote(effStore, remote, function(args)
+		Se #sel.ScoreEffect == 0, então retorne.
+		se não (localInvolved(args) e myPoint(args[1])) então retorne fim
+		local eff = pickFrom("ScoreEffect")
+		se não for efetivo, retorne fim
+		se eff == "GroundHit1" ou eff == "GroundHit2" então
+			args[2] = (eff == "GroundHit2")
+			args[5] = nil
+		outro
+			args[2] = true
+			args[5] = eff
+		fim
+	fim)
+fim
+
+---------------------------------------------------------------- PlayerCard (OnFlashCard)
+local cardStore = {}
+função local ensureCardHook()
+	Se cardStore.own então retorne fim
+	local remoto = knitService({ "PlayerCardService", "RE", "OnFlashCard" })
+	Se não for remoto, retorne ao fim.
+	wrapRemote(cardStore, remote, function(args)
+		Se #sel.PlayerCard == 0 então retorne fim
+		local p = args[1]
+		se type(p) ~= "table" então retorne fim
+		mina local = falso
+		para i = 1, args.n faça
+			local v = args[i]
+			se v == lp ou (tipo(v) == "mesa" e v.Jogador == lp) então mine = true break end
+		fim
+		Se não for meu, devolva o final.
+		local pid = type(p.Context) == "table" and p.Context.PlacementId or nil
+		se pid == nil ou pid == "PontoAvaliado" então
+			cópia local = tabela.clone(p)
+			copy.PlayerCardItemId = pickFrom("PlayerCard")
+			args[1] = copiar
+		fim
+	fim)
+fim
+
+---------------------------------------------------------------- Bola
+local BALL_TAG = "dsfx_" .. tostring(math.random(100000, 999999))
+local ballState = setmetatable({}, { __mode = "k" })
+
+função local ballClear(m)
+	local st = ballState[m]
+	se não st então retorne fim
+	se st.clone então st.clone:Destroy() fim
+	para inst, s em pares(st.salvo) faça
+		se inst.Parent então pcall(function() inst[s.field] = s.value end) fim
+	fim
+	ballState[m] = nil
+fim
+
+função local ballApply(m)
+	id local = pickFrom("Ball")
+	Se não for um ID, retorne o fim.
+	pasta local = RS:FindFirstChild("Assets") e RS.Assets:FindFirstChild("Ball")
+	local tpl = pasta e pasta:FindFirstChild(id)
+	base local = m.PrimaryPart ou m:FindFirstChildWhichIsA("BasePart")
+	se não (tpl e base) então retorne fim
+	ballClear(m)
+	local salvo = {}
+	função local salvar(inst, campo, valor)
+		saved[inst] = { field = field, value = inst[field] }
+		inst[campo] = valor
+	fim
+	para _, d em ipairs(m:GetDescendants()) faça
+		se d:IsA("BasePart") então salve(d, "Transparência", 1)
+		senão se d:IsA("Decalque") ou d:IsA("Textura") então salve(d, "Transparência", 1)
+		senão se d:IsA("Trail") ou d:IsA("ParticleEmitter") ou d:IsA("Beam") ou d:IsA("Light")
+			ou d:IsA("Fumaça") ou d:IsA("Fogo") ou d:IsA("Faíscas") então salve(d, "Ativado", falso)
+		fim
+	fim
+	clone local = tpl:Clone()
+	clone.Name = BALL_TAG
+	clone.Parent = m
+	partes locais = {}
+	se clone:IsA("BasePart") então parts[#parts + 1] = clone fim
+	para _, d em ipairs(clone:GetDescendants()) faça
+		se d:IsA("BasePart") então partes[#partes + 1] = d fim
+	fim
+	-- centraliza a maior parte "redonda" na bola original
+	local main = clone:IsA("Model") and clone.PrimaryPart or nil
+	se não for principal então
+		melhor local
+		para _, p em ipairs(partes) faça
+			local v = p.Tamanho.X * p.Tamanho.Y * p.Tamanho.Z
+			se p:IsA("Part") e p.Shape == Enum.PartType.Ball então v = v * 6 fim
+			se não melhor ou v > melhor então principal, melhor = p, v fim
+		fim
+	fim
+	se principal então
+		local off = clone:GetPivot():ToObjectSpace(main.CFrame)
+		clone:PivotTo(base.CFrame * off:Inverse())
+	outro
+		clone:PivotTo(base.CFrame)
+	fim
+	para _, p em ipairs(partes) faça
+		p.Anchored = false
+		p.CanCollide = false
+		p.CanQuery = false
+		p.CanTouch = false
+		p.Massless = true
+		novo("WeldConstraint", { Part0 = base, Part1 = p }, p)
+	fim
+	ballState[m] = { clone = clone, saved = saved }
+fim
+
+função local refreshBalls()
+	para _, m em ipairs(workspace:GetChildren()) faça
+		se m:IsA("Model") e m.Name:match("^CLIENT_BALL_") então
+			ballClear(m)
+			se #sel.Ball > 0 então pcall(ballApply, m) fim
+		fim
+	fim
+fim
+bind(workspace.ChildAdded, function(c)
+	se #sel.Ball == 0 ou não c:IsA("Model") ou não c.Name:match("^CLIENT_BALL_") então retorne fim
+	task.spawn(function()
+		para _ = 1, 40 faça
+			se c.PrimaryPart ou c:FindFirstChildWhichIsA("BasePart") então interrompa o processo
+			task.wait(0.05)
+		fim
+		se c.Parent e #sel.Ball > 0 então pcall(ballApply, c) fim
+	fim)
+fim)
+
+---------------------------------------------------------------- Jersey
+local jerseyBackup = {}
+nome da equipe local
+
+função local detectTeam(char)
+	camisa local = char:FindFirstChildOfClass("Camisa")
+	pasta local = RS:FindFirstChild("Assets") e RS.Assets:FindFirstChild("Jersey")
+	se não (camisa e pasta) então retorne nulo fim
+	para _, grp em ipairs(folder:GetChildren()) faça
+		para _, j em ipairs(grp:GetChildren()) faça
+			local s = j:FindFirstChild("Camisa")
+			Se s e s:IsA("Shirt") e s.ShirtTemplate == shirt.ShirtTemplate então retorne j.Name fim
+		fim
+	fim
+	retornar nulo
+fim
+
+função local jerseyStrip(char)
+	para _, d em ipairs(char:GetChildren()) faça
+		se d.Name == "JerseyFront" ou d.Name == "JerseyBack" ou d.Name == "_jerseyInstances"
+			ou d:IsA("Roupa") ou d:IsA("Estampa de Camiseta") então
+			d:Destroy()
+		fim
+	fim
+fim
+
+função local jerseyApply(id)
+	caractere local = lp.Character
+	se não (char e char:FindFirstChild("UpperTorso") e id) então retorne falso fim
+	local ok, J = pcall(require, RS.Tools.Jersey)
+	se não estiver ok ou type(J) ~= "table" ou não for J.set então retorne falso fim
+	se não jerseyBackup[char] então
+		lista local = {}
+		para _, d em ipairs(char:GetChildren()) faça
+			se d.Name == "JerseyFront" ou d.Name == "JerseyBack" ou d:IsA("Clothing") ou d:IsA("ShirtGraphic") então
+				lista[#lista + 1] = d:Clone()
+			fim
+		fim
+		jerseyBackup[char] = lista
+	fim
+	teamName = teamName ou detectTeam(char)
+	local ok2 = pcall(J.set, { Player = lp, Character = char, Id = id, TeamName = teamName })
+	teamName = teamName ou detectTeam(char)
+	retornar ok2
+fim
+
+função local jerseyRestore()
+	caractere local = lp.Character
+	lista local = char e jerseyBackup[char]
+	Se não for uma lista, retorne ao fim.
+	jerseyStrip(char)
+	para _, d em ipairs(lista) faça
+		local c = d:Clone()
+		se c:IsA("SurfaceGui") então c.Adornee = char:FindFirstChild("UpperTorso") fim
+		c.Parent = char
+	fim
+	jerseyBackup[char] = nil
+	teamName = nulo
+fim
+
+bind(lp.CharacterAdded, function(char)
+	teamName = nulo
+	se char:WaitForChild("UpperTorso", 10) e #sel.Jersey > 0 então
+		task.wait(1)
+		jerseyApply(pickFrom("Jersey"))
+	fim
+fim)
+
+---------------------------------------------------------------- Extras: falsificadores e outros
+local X = { lvlOn = false, lvl = "1", nameOn = false, name = "dry sfx", fps = false }
+local hooked = setmetatable({}, { __mode = "k" })
+
+função local holdText(lbl, getter)
+	se hooked[lbl] então retorne fim
+	hooked[lbl] = true
+	bind(lbl:GetPropertyChangedSignal("Text"), function()
+		local quer = getter()
+		Se quiser e lbl.Text ~= querer então lbl.Text = querer fim
+	fim)
+fim
+função local setText(lbl, getter)
+	local quer = getter()
+	se quiser e lbl e lbl.Parent então
+		Se lbl.Text ~= querer então lbl.Text = querer fim
+		holdText(lbl, getter)
+	fim
+fim
+função local lvlNum() retorna X.lvlOn e tostring(X.lvl):match("%d+") ou nil fim
+
+função local applyExtras()
+	Se não estiver vivo, retorne ao fim.
+	caractere local = lp.Character
+	local nt = char e char:FindFirstChild("Nametag")
+	Se X.nameOn então
+		local pn = nt e nt:FindFirstChild("PlayerName")
+		se pn e pn:IsA("TextLabel") então
+			setText(pn, function() return X.nameOn and X.name or nil end)
+		fim
+	fim
+	se lvlNum() então
+		local c = nt e nt:FindFirstChild("Container")
+		local pl = c e c:FindFirstChild("PlayerLvl")
+		se pl e pl:IsA("TextLabel") então
+			setText(pl, function() local n = lvlNum() return n and ("Nível " .. n .. " - ") or nil end)
+		fim
+		local pg = lp:FindFirstChild("PlayerGui")
+		local ui = pg e pg:FindFirstChild("Interface")
+		se ui então
+			para _, d em ipairs(ui:GetDescendants()) faça
+				se d.Name == "PlayerLevelButton" então
+					local a = d:FindFirstChild("Amount")
+					se a e a:IsA("TextLabel") então
+						setText(a, function() local n = lvlNum() return n and ("LVL " .. n) or nil end)
+					fim
+				fim
+			fim
+		fim
+	fim
+fim
+função local restoreNametag()
+	local nt = lp.Character e lp.Character:FindFirstChild("Nametag")
+	local pn = nt e nt:FindFirstChild("PlayerName")
+	se pn e pn:IsA("TextLabel") então pn.Text = lp.DisplayName ~= "" e lp.DisplayName ou lp.Name fim
+fim
+task.spawn(function()
+	enquanto vivo
+		pcall(applyExtras)
+		task.wait(2)
+	fim
+fim)
+bind(lp.CharacterAdded, function() task.wait(1.5) pcall(applyExtras) end)
+
+função local setFps(on)
+	X.fps = ligado
 	pcall(function()
-		StarterGui:SetCore("SendNotification", {Title = title, Text = text, Duration = 10})
-	end)
-	warn("[" .. title .. "] " .. text)
-end
+		settings().Rendering.QualityLevel = on e Enum.QualityLevel.Level01 ou Enum.QualityLevel.Automatic
+	fim)
+fim
 
-local httpRequest = (syn and syn.request) or (fluxus and fluxus.request) or http_request or request
-if not httpRequest then
-	return notify("Oblivion Hub", "Seu executor não suporta requisições HTTP.")
-end
+---------------------------------------------------------------- UI
+gui local = novo("ScreenGui", {
+	Nome = tostring(math.random(100000, 999999)), ResetOnSpawn = false,
+	IgnoreGuiInset = true, DisplayOrder = 9999, ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
+}, guiParent())
 
-local function fallbackGuiParent()
-	local ok, core = pcall(function()
-		local c = game:GetService("CoreGui")
-		if cloneref then
-			c = cloneref(c)
-		end
-		local probe = Instance.new("Folder")
-		probe.Parent = c
-		probe:Destroy()
-		return c
-	end)
-	if ok and core then
-		return core
-	end
-	return Players.LocalPlayer:WaitForChild("PlayerGui")
-end
+local win = new("Frame", {
+	PontoAncora = Vector2.new(0.5, 0.5), Posição = UDim2.fromScale(0.5, 0.5),
+	Tamanho = UDim2.fromOffset(380, 520), CorDeFundo3 = C.bg, TamanhoDaBordaPixel = 0,
+	Ativo = verdadeiro, Visível = falso,
+}, gui)
+canto(win, 14)
+stroke(win, C.accent, 1.5)
+local uiScale = new("UIScale", { Scale = 1 }, win)
+função local fit()
+	local vs = gui.AbsoluteSize
+	Se vs.X < 1, então retorne.
+	uiScale.Scale = math.clamp(math.min((vs.X - 16) / 380, (vs.Y - 16) / 520, 1), 0.4, 1)
+fim
+bind(gui:GetPropertyChangedSignal("AbsoluteSize"), fit)
+task.defer(fit)
 
-local function getGuiParent()
-	local ok, parent = pcall(function()
-		if gethui then
-			return gethui()
-		end
-	end)
-	if ok and parent then
-		return parent
-	end
-	return fallbackGuiParent()
-end
+-- cabeçalho (arrastar a janela)
+cabeçalho local = novo("Frame", { Tamanho = UDim2.new(1, 0, 0, 44), BackgroundTransparency = 1, Active = true }, win)
+novo("TextLabel", {
+	Posição = UDim2.fromOffset(14, 0), Tamanho = UDim2.fromOffset(200, 44), Transparência de fundo = 1,
+	Fonte = Enum.Font.GothamBlack, TextSize = 18, TextColor3 = C.text,
+	TextXAlinhamento = Enum.TextXAlinhamento.Esquerda, Texto = "drysfx",
+}, cabeçalho)
 
-if type(gethui) ~= "function" and type(env.gethui) ~= "function" then
-	env.gethui = fallbackGuiParent
-end
+função local dragify(handle, target, onClick)
+	arrastar local, movido, iniciarEm, posiçãoInicial = falso, falso, nulo, nulo
+	bind(handle.InputBegan, function(i)
+		Se i.UserInputType == Enum.UserInputType.MouseButton1 ou i.UserInputType == Enum.UserInputType.Touch então
+			arrastando, movido, iniciarEm, posiçãoInicial = verdadeiro, falso, i.Posição, alvo.Posição
+			local ch
+			ch = i.Changed:Connect(function()
+				se i.UserInputState == Enum.UserInputState.End então
+					arrastar = falso
+					ch:Desconectar()
+					Se onClick e não movido então onClick() fim
+				fim
+			fim)
+		fim
+	fim)
+	bind(UIS.InputChanged, function(i)
+		Se não estiver arrastando, retorne ao fim.
+		Se i.UserInputType == Enum.UserInputType.MouseMovement ou i.UserInputType == Enum.UserInputType.Touch então
+			local d = i.Position - startIn
+			se d.Magnitude > 6 então movido = verdadeiro fim
+			se movido então
+				target.Position = UDim2.new(
+					startPos.X.Scale, startPos.X.Offset + dX, startPos.Y.Scale, startPos.Y.Offset + dY
+				)
+			fim
+		fim
+	fim)
+fim
+dragify(header, win)
 
-local adminIntro
-local creatorIntro
+função local smallBtn(texto, x, cor, cb)
+	local b = novo("TextButton", {
+		AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, x, 0, 22), Size = UDim2.fromOffset(28, 28),
+		BackgroundColor3 = cor, BorderSizePixel = 0, Font = Enum.Font.GothamBold, TextSize = 13,
+		TextColor3 = C.text, Texto = texto, AutoButtonColor = falso,
+	}, cabeçalho)
+	canto(b, 14)
+	bind(b.MouseButton1Click, cb)
+	retornar b
+fim
+minimizado local = falso
+corpo local = novo("Frame", { Posição = UDim2.fromOffset(0, 44), Tamanho = UDim2.new(1, 0, 1, -44), BackgroundTransparency = 1 }, win)
+função local setMin(v)
+	minimizado = v
+	corpo.Visível = não v
+	win.Size = v e UDim2.fromOffset(380, 44) ou UDim2.fromOffset(380, 520)
+fim
+smallBtn("X", -10, C.red, function() win.Visible = false end)
+smallBtn("-", -44, C.raised, function() setMin(não minimizado) end)
 
-local function runHub(body, role)
-	local fn, err = loadstring(body)
-	if not fn then
-		notify("Oblivion Hub", "Erro ao carregar o script: " .. tostring(err))
-		return
-	end
-	task.spawn(function()
-		if role == "admin" and adminIntro then
-			pcall(adminIntro)
-		elseif role == "creator" and creatorIntro then
-			pcall(creatorIntro)
-		end
-		local ok, e = pcall(fn)
-		if not ok then
-			warn("[Oblivion Hub] " .. tostring(e))
-			notify("Oblivion Hub", "Erro ao abrir o hub: " .. string.sub(tostring(e), 1, 180))
-		end
-	end)
-end
+-- busca
+pesquisa local = novo("Caixa de Texto", {
+	Posição = UDim2.fromOffset(12, 0), Tamanho = UDim2.new(1, -24, 0, 30), CorDeFundo3 = C.panel,
+	BorderSizePixel = 0, Font = Enum.Font.GothamMedium, TextSize = 12, TextColor3 = C.text,
+	Texto do espaço reservado = "Pesquisar...", Cor do espaço reservado 3 = C.sub, Limpar texto ao focar = falso, Texto = "",
+}, body)
+canto(pesquisa, 8)
+novo("UIPadding", { PaddingLeft = UDim.new(0, 10) }, pesquisa)
 
-local function make(class, props, parent)
-	local inst = Instance.new(class)
-	local keys = {}
-	for k in pairs(props) do
-		keys[#keys + 1] = k
-	end
-	table.sort(keys)
-	for _, k in ipairs(keys) do
-		inst[k] = props[k]
-	end
-	inst.Parent = parent
-	return inst
-end
-
-local function corner(parent, radius)
-	return make("UICorner", {CornerRadius = UDim.new(0, radius)}, parent)
-end
-
-local function stroke(parent, color, thickness)
-	return make("UIStroke", {
-		Color = color,
-		Thickness = thickness or 1,
-		ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
-	}, parent)
-end
-
-local function gradient(parent, rotation)
-	return make("UIGradient", {
-		Rotation = rotation or 45,
-		Color = ColorSequence.new({
-			ColorSequenceKeypoint.new(0, C.emberHi),
-			ColorSequenceKeypoint.new(0.5, C.ember),
-			ColorSequenceKeypoint.new(1, C.emberLo),
-		}),
-	}, parent)
-end
-
-local function makeLogo(parent, size, position)
-	local logo = make("Frame", {
-		BackgroundTransparency = 1,
-		Size = UDim2.fromOffset(size, size),
-		Position = position,
-		Name = "Logo",
-	}, parent)
-	local glow = make("Frame", {
-		BackgroundColor3 = C.ember,
-		BackgroundTransparency = 0.82,
-		BorderSizePixel = 0,
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.fromScale(0.5, 0.5),
-		Size = UDim2.fromOffset(size * 0.95, size * 0.95),
-	}, logo)
-	corner(glow, 999)
-	local diamond = make("Frame", {
-		BackgroundColor3 = C.ink1,
-		BorderSizePixel = 0,
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.fromScale(0.5, 0.5),
-		Size = UDim2.fromOffset(size * 0.6, size * 0.6),
-		Rotation = 45,
-		ZIndex = 2,
-	}, logo)
-	corner(diamond, math.max(2, size * 0.09))
-	gradient(stroke(diamond, C.ember, math.max(1.5, size * 0.05)), 45)
-	local void = make("Frame", {
-		BackgroundColor3 = C.ink0,
-		BorderSizePixel = 0,
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.fromScale(0.5, 0.5),
-		Size = UDim2.fromOffset(size * 0.37, size * 0.37),
-		ZIndex = 3,
-	}, logo)
-	corner(void, 999)
-	stroke(void, C.ember, math.max(1, size * 0.04))
-	local disc = make("Frame", {
-		BackgroundColor3 = C.emberHi,
-		BorderSizePixel = 0,
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.fromScale(0.5, 0.5),
-		Size = UDim2.fromOffset(size * 0.82, math.max(1.5, size * 0.065)),
-		Rotation = -28,
-		ZIndex = 4,
-	}, logo)
-	corner(disc, 999)
-	local core = make("Frame", {
-		BackgroundColor3 = C.ember,
-		BorderSizePixel = 0,
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.fromScale(0.5, 0.5),
-		Size = UDim2.fromOffset(math.max(3, size * 0.1), math.max(3, size * 0.1)),
-		ZIndex = 5,
-	}, logo)
-	corner(core, 999)
-	return logo
-end
-
-adminIntro = function()
-	local GOLD = Color3.fromRGB(255, 196, 64)
-	local GOLD_HI = Color3.fromRGB(255, 232, 150)
-	local GOLD_LO = Color3.fromRGB(190, 120, 20)
-	local parent = getGuiParent()
-
-	local gui = make("ScreenGui", {
-		Name = "OblivionAdminIntro",
-		ResetOnSpawn = false,
-		IgnoreGuiInset = true,
-		DisplayOrder = 1000,
-		ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
-	}, parent)
-
-	local function tween(inst, time, props, style, dir)
-		local t = TweenService:Create(inst, TweenInfo.new(time, style or Enum.EasingStyle.Quad, dir or Enum.EasingDirection.Out), props)
-		t:Play()
-		return t
-	end
-
-	local sound
-	task.spawn(function()
-		local id = ADMIN_SOUND_ID
-		if id == "" and ADMIN_SOUND_URL ~= "" then
-			pcall(function()
-				if writefile and isfile and getcustomasset then
-					if not isfile(ADMIN_SOUND_FILE) then
-						local res = httpRequest({Url = ADMIN_SOUND_URL, Method = "GET"})
-						local code = type(res) == "table" and (res.StatusCode or res.Status)
-						if code == 200 and type(res.Body) == "string" and #res.Body > 1000 then
-							writefile(ADMIN_SOUND_FILE, res.Body)
-						end
-					end
-					if isfile(ADMIN_SOUND_FILE) then
-						id = getcustomasset(ADMIN_SOUND_FILE)
-					end
-				end
-			end)
-		end
-		if id ~= "" and gui.Parent then
-			pcall(function()
-				sound = make("Sound", {SoundId = id, Volume = ADMIN_SOUND_VOLUME, Looped = false}, gui)
-				sound:Play()
-			end)
-		end
-	end)
-
-	local bg = make("Frame", {
-		BackgroundColor3 = Color3.fromRGB(3, 2, 6),
-		BackgroundTransparency = 1,
-		BorderSizePixel = 0,
-		Size = UDim2.fromScale(1, 1),
-	}, gui)
-	tween(bg, 0.4, {BackgroundTransparency = 0.12})
-
-	local S = 150
-	local RunService = game:GetService("RunService")
-
-	local rays = make("Frame", {
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		BackgroundTransparency = 1,
-		Name = "Rays",
-		Position = UDim2.new(0.5, 0, 0.5, -60),
-		Size = UDim2.fromOffset(560, 560),
-	}, gui)
-	for i = 0, 4 do
-		local beam = make("Frame", {
-			AnchorPoint = Vector2.new(0.5, 0.5),
-			BackgroundColor3 = GOLD_HI,
-			BackgroundTransparency = 0,
-			BorderSizePixel = 0,
-			Position = UDim2.fromScale(0.5, 0.5),
-			Rotation = i * 36,
-			Size = UDim2.fromOffset(i % 2 == 0 and 7 or 4, 560),
-		}, rays)
-		make("UIGradient", {
-			Rotation = 90,
-			Transparency = NumberSequence.new({
-				NumberSequenceKeypoint.new(0, 1),
-				NumberSequenceKeypoint.new(0.5, 0.78),
-				NumberSequenceKeypoint.new(1, 1),
-			}),
-		}, beam)
-	end
-
-	local logo = make("Frame", {
-		BackgroundTransparency = 1,
-		Name = "Crown",
-		Position = UDim2.new(0.5, -S / 2, 0.5, -60 - S / 2),
-		Size = UDim2.fromOffset(S, S),
-	}, gui)
-
-	local glowBig = make("Frame", {
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		BackgroundColor3 = GOLD,
-		BackgroundTransparency = 0.88,
-		BorderSizePixel = 0,
-		Position = UDim2.fromScale(0.5, 0.5),
-		Size = UDim2.fromOffset(S * 1.7, S * 1.7),
-	}, logo)
-	corner(glowBig, 999)
-	local glow = make("Frame", {
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		BackgroundColor3 = GOLD_HI,
-		BackgroundTransparency = 0.8,
-		BorderSizePixel = 0,
-		Position = UDim2.fromScale(0.5, 0.5),
-		Size = UDim2.fromOffset(S * 1.05, S * 1.05),
-	}, logo)
-	corner(glow, 999)
-
-	local function flatCrown()
-		local function part(color, x, y, w, h, z, radius, rotation, shape)
-			local f = make("Frame", {
-				BackgroundColor3 = color,
-				BorderSizePixel = 0,
-				AnchorPoint = Vector2.new(0.5, 0.5),
-				Position = UDim2.fromOffset(S * x, S * y),
-				Rotation = rotation or 0,
-				Size = UDim2.fromOffset(S * w, S * h),
-				ZIndex = z,
-			}, logo)
-			if shape == "circle" then
-				corner(f, 999)
-			elseif radius then
-				corner(f, radius)
-			end
-			return f
-		end
-		part(GOLD, 0.2, 0.4, 0.22, 0.22, 1, 3, 45)
-		part(GOLD, 0.5, 0.4, 0.3, 0.3, 1, 4, 45)
-		part(GOLD, 0.8, 0.4, 0.22, 0.22, 1, 3, 45)
-		part(GOLD_HI, 0.2, 0.235, 0.075, 0.075, 3, nil, 0, "circle")
-		part(GOLD_HI, 0.5, 0.175, 0.09, 0.09, 3, nil, 0, "circle")
-		part(GOLD_HI, 0.8, 0.235, 0.075, 0.075, 3, nil, 0, "circle")
-		part(GOLD, 0.5, 0.56, 0.9, 0.3, 2, 4)
-		part(GOLD_LO, 0.5, 0.76, 0.96, 0.15, 3, 5)
-		local gem = part(C.ink0, 0.5, 0.55, 0.1, 0.1, 4, nil, 45)
-		stroke(gem, GOLD_HI, 2)
-		for _, x in ipairs({0.2, 0.5, 0.8}) do
-			part(GOLD_HI, x, 0.76, 0.05, 0.05, 4, nil, 0, "circle")
-		end
-	end
-
-	local crownModel, crownPearls, crownGems = nil, {}, {}
-	local function build3dCrown()
-		local vp = make("ViewportFrame", {
-			Ambient = Color3.fromRGB(170, 124, 52),
-			AnchorPoint = Vector2.new(0.5, 0.5),
-			BackgroundTransparency = 1,
-			LightColor = Color3.fromRGB(255, 246, 220),
-			LightDirection = Vector3.new(-0.55, -0.85, -0.6),
-			Name = "Crown3D",
-			Position = UDim2.fromScale(0.5, 0.52),
-			Size = UDim2.fromScale(1.15, 1.15),
-			ZIndex = 5,
-		}, logo)
-		local model = make("Model", {Name = "OblivionCrown"}, vp)
-		local GOLD3 = Color3.fromRGB(236, 178, 36)
-		local GOLD3_LIGHT = Color3.fromRGB(255, 226, 120)
-		local GOLD3_DARK = Color3.fromRGB(176, 118, 18)
-		local RUBY = Color3.fromRGB(215, 24, 48)
-		local SAPPHIRE = Color3.fromRGB(38, 92, 215)
-		local EMERALD = Color3.fromRGB(26, 170, 96)
-		local function piece(size, cf, color, material, shape)
-			local pt = Instance.new("Part")
-			pt.Anchored = true
-			pt.CanCollide = false
-			pt.CanTouch = false
-			pt.CanQuery = false
-			pt.CastShadow = false
-			pt.TopSurface = Enum.SurfaceType.Smooth
-			pt.BottomSurface = Enum.SurfaceType.Smooth
-			pt.Material = material or Enum.Material.Metal
-			pt.Size = size
-			pt.CFrame = cf
-			pt.Color = color
-			if shape then
-				pt.Shape = shape
-			end
-			pt.Parent = model
-			return pt
-		end
-		model.WorldPivot = CFrame.new(0, 0, 0)
-		local R, N = 1, 32
-		local segW = 2 * R * math.tan(math.pi / N) * 1.07
-		for i = 0, N - 1 do
-			local a = i * 2 * math.pi / N
-			local ring = CFrame.Angles(0, a, 0)
-			piece(Vector3.new(segW, 0.46, 0.13), ring * CFrame.new(0, 0, R), GOLD3)
-			piece(Vector3.new(segW, 0.08, 0.2), ring * CFrame.new(0, 0.25, R), GOLD3_LIGHT)
-			piece(Vector3.new(segW, 0.08, 0.2), ring * CFrame.new(0, -0.25, R), GOLD3_LIGHT)
-			if i % 2 == 0 then
-				piece(Vector3.new(segW * 0.5, 0.05, 0.19), ring * CFrame.new(0, 0, R + 0.01), GOLD3_DARK)
-			end
-			if i % 4 == 0 then
-				local col = ({RUBY, SAPPHIRE, EMERALD, SAPPHIRE})[(i // 4) % 4 + 1]
-				local g = piece(Vector3.new(0.23, 0.23, 0.23), ring * CFrame.new(0, 0, R + 0.08), col, Enum.Material.Glass, Enum.PartType.Ball)
-				crownGems[#crownGems + 1] = g
-			end
-		end
-		piece(Vector3.new(0.3, 2 * R * 0.9, 2 * R * 0.9), CFrame.new(0, 0.05, 0) * CFrame.Angles(0, 0, math.pi / 2), Color3.fromRGB(150, 16, 40), Enum.Material.SmoothPlastic, Enum.PartType.Cylinder)
-		local SPIKES, SLABS = 6, 10
-		for k = 0, SPIKES - 1 do
-			local a = k * 2 * math.pi / SPIKES + math.pi / SPIKES
-			local ring = CFrame.Angles(0, a, 0)
-			local tall = (k % 2 == 0)
-			local H = tall and 1.05 or 0.68
-			local baseW = 0.64
-			for j = 0, SLABS - 1 do
-				local tt = (j + 0.5) / SLABS
-				local w = baseW * (1 - tt) ^ 0.85 + 0.05
-				piece(Vector3.new(w, H / SLABS * 1.18, 0.13), ring * CFrame.new(0, 0.28 + H * tt, R), (j % 2 == 0) and GOLD3 or GOLD3_LIGHT)
-			end
-			local pearl = piece(Vector3.new(0.22, 0.22, 0.22), ring * CFrame.new(0, 0.28 + H + 0.07, R), Color3.fromRGB(255, 246, 214), Enum.Material.Neon, Enum.PartType.Ball)
-			crownPearls[#crownPearls + 1] = pearl
-			if tall then
-				local rub = piece(Vector3.new(0.16, 0.16, 0.16), ring * CFrame.new(0, 0.28 + H * 0.24, R + 0.07), RUBY, Enum.Material.Glass, Enum.PartType.Ball)
-				crownGems[#crownGems + 1] = rub
-			end
-		end
-		local cam = Instance.new("Camera")
-		cam.FieldOfView = 32
-		cam.CFrame = CFrame.lookAt(Vector3.new(0, 1.6, 4.8), Vector3.new(0, 0.62, 0))
-		cam.Parent = vp
-		vp.CurrentCamera = cam
-		crownModel = model
-	end
-	local ok3d, err3d = pcall(build3dCrown)
-	if not ok3d then
-		warn("[Oblivion Hub] coroa 3D falhou, usando a 2D: " .. tostring(err3d))
-		pcall(flatCrown)
-	end
-
-	local logoScale = make("UIScale", {Scale = 0}, logo)
-	tween(logoScale, 0.7, {Scale = 1}, Enum.EasingStyle.Back)
-	logo.Rotation = -14
-	tween(logo, 0.9, {Rotation = 0}, Enum.EasingStyle.Quint)
-
-	local t0 = os.clock()
-	local animConn
-	animConn = RunService.RenderStepped:Connect(function()
-		if not gui.Parent then
-			animConn:Disconnect()
-			return
-		end
-		local t = os.clock() - t0
-		rays.Rotation = t * 9
-		local pulse = 0.5 + 0.5 * math.sin(t * 3)
-		glow.BackgroundTransparency = 0.74 + 0.12 * pulse
-		glowBig.BackgroundTransparency = 0.86 + 0.06 * pulse
-		if crownModel then
-			local settle = 1 - math.clamp(t / 1.4, 0, 1)
-			local spin = t * 1.1 - 9 * settle * settle
-			crownModel:PivotTo(CFrame.Angles(0, spin, 0))
-			for k, pearl in ipairs(crownPearls) do
-				local p = 0.5 + 0.5 * math.sin(t * 5 + k * 1.3)
-				pearl.Color = Color3.fromRGB(255, 236 + math.floor(19 * p), 160 + math.floor(95 * p))
-			end
-			for k, g in ipairs(crownGems) do
-				g.Transparency = 0.05 + 0.2 * (0.5 + 0.5 * math.sin(t * 4 + k * 0.9))
-			end
-		end
-	end)
-
-	local glints = {}
-	for i = 1, 7 do
-		local holder = make("Frame", {
-			AnchorPoint = Vector2.new(0.5, 0.5),
-			BackgroundTransparency = 1,
-			Name = "Glint",
-			Position = UDim2.fromScale(0.5, 0.4),
-			Size = UDim2.fromOffset(26, 26),
-		}, gui)
-		glints[#glints + 1] = holder
-	end
-end
-
--- Carregamento direto (sem key / sem painel)
-local okReq, response = pcall(httpRequest, {
-	Url = SERVER .. "/loader.lua",
-	Method = "GET",
-})
-if okReq and type(response) == "table" and type(response.Body) == "string" and #response.Body > 0 then
-	runHub(response.Body, nil)
-else
-	notify("Oblivion Hub", "Não consegui abrir o hub sem key.")
-end
+-- abas
+local TABS = { { "Efeitos", "EfeitoPontuação" }, { "Cartas", "CartaJogador" }, { "Bolas", "Bola"
