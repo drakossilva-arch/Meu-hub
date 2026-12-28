@@ -51,12 +51,10 @@ local C = {
 ---------------------------------------------------------------- Intro
 do
 	local sg = new("ScreenGui", { Name = "dryysplash", IgnoreGuiInset = true, ResetOnSpawn = false, DisplayOrder = 10000 }, guiParent())
-	-- tela preta cobrindo tudo
 	local black = new("Frame", {
 		Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(0, 0, 0),
 		BackgroundTransparency = 0, BorderSizePixel = 0, Active = true,
 	}, sg)
-	-- texto bem grande (se ajusta ao tamanho da tela)
 	local big = new("TextLabel", {
 		AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5),
 		Size = UDim2.fromScale(0.92, 0.4), BackgroundTransparency = 1,
@@ -66,26 +64,28 @@ do
 	new("UITextSizeConstraint", { MaxTextSize = 200, MinTextSize = 20 }, big)
 	local glow = new("UIStroke", { Color = C.accent, Thickness = 3, Transparency = 1 }, big)
 
-	-- tela preta por 2,5 segundos, com o texto aparecendo logo no começo
 	TS:Create(big, TweenInfo.new(0.3), { TextTransparency = 0 }):Play()
 	TS:Create(glow, TweenInfo.new(0.3), { Transparency = 0.2 }):Play()
 	task.wait(2.5)
-	TS:Create(big, TweenInfo.new(0.3), { TextTransparency = 1 }):Play()
-	TS:Create(glow, TweenInfo.new(0.3), { Transparency = 1 }):Play()
-	TS:Create(black, TweenInfo.new(0.3), { BackgroundTransparency = 1 }):Play()
-	task.wait(0.35)
-	sg:Destroy()
+	if alive then
+		TS:Create(big, TweenInfo.new(0.3), { TextTransparency = 1 }):Play()
+		TS:Create(glow, TweenInfo.new(0.3), { Transparency = 1 }):Play()
+		TS:Create(black, TweenInfo.new(0.3), { BackgroundTransparency = 1 }):Play()
+		task.wait(0.35)
+	end
+	pcall(function() sg:Destroy() end)
 end
 
 ---------------------------------------------------------------- Dados dos itens
 local CATS = { "ScoreEffect", "PlayerCard", "Ball", "Jersey" }
 local CAT_LABEL = { ScoreEffect = "Effects", PlayerCard = "Playercards", Ball = "Balls", Jersey = "Jerseys" }
 local items = { ScoreEffect = {}, PlayerCard = {}, Ball = {}, Jersey = {} }
-local sel = { ScoreEffect = {}, PlayerCard = {}, Ball = {}, Jersey = {} } -- {id,name,pct}
+local sel = { ScoreEffect = {}, PlayerCard = {}, Ball = {}, Jersey = {} }
 
 local function collect()
-	local ok, Item = pcall(require, RS.Content.Item)
-	local ents = RS.Content.Item:FindFirstChild("Entities")
+	local contentItem = RS:FindFirstChild("Content") and RS.Content:FindFirstChild("Item")
+	local ok, Item = pcall(require, contentItem)
+	local ents = contentItem and contentItem:FindFirstChild("Entities")
 	if ok and type(Item) == "table" and Item.Type and ents then
 		for _, m in ipairs(ents:GetChildren()) do
 			if m:IsA("ModuleScript") then
@@ -131,7 +131,6 @@ local function pickFrom(cat)
 end
 
 ---------------------------------------------------------------- Score Effect (HitGround)
-local HG = {}
 local function localInvolved(args)
 	local name = lp.Name
 	for i = 1, args.n do
@@ -261,6 +260,7 @@ local function ballClear(m)
 end
 
 local function ballApply(m)
+	if not alive then return end
 	local id = pickFrom("Ball")
 	if not id then return end
 	local folder = RS:FindFirstChild("Assets") and RS.Assets:FindFirstChild("Ball")
@@ -288,7 +288,6 @@ local function ballApply(m)
 	for _, d in ipairs(clone:GetDescendants()) do
 		if d:IsA("BasePart") then parts[#parts + 1] = d end
 	end
-	-- centraliza a maior parte "redonda" na bola original
 	local main = clone:IsA("Model") and clone.PrimaryPart or nil
 	if not main then
 		local best
@@ -324,13 +323,13 @@ local function refreshBalls()
 	end
 end
 bind(workspace.ChildAdded, function(c)
-	if #sel.Ball == 0 or not c:IsA("Model") or not c.Name:match("^CLIENT_BALL_") then return end
+	if not alive or #sel.Ball == 0 or not c:IsA("Model") or not c.Name:match("^CLIENT_BALL_") then return end
 	task.spawn(function()
 		for _ = 1, 40 do
-			if c.PrimaryPart or c:FindFirstChildWhichIsA("BasePart") then break end
+			if not alive or c.PrimaryPart or c:FindFirstChildWhichIsA("BasePart") then break end
 			task.wait(0.05)
 		end
-		if c.Parent and #sel.Ball > 0 then pcall(ballApply, c) end
+		if alive and c.Parent and #sel.Ball > 0 then pcall(ballApply, c) end
 	end)
 end)
 
@@ -363,7 +362,9 @@ end
 local function jerseyApply(id)
 	local char = lp.Character
 	if not (char and char:FindFirstChild("UpperTorso") and id) then return false end
-	local ok, J = pcall(require, RS.Tools.Jersey)
+	local tools = RS:FindFirstChild("Tools")
+	local jerseyMod = tools and tools:FindFirstChild("Jersey")
+	local ok, J = pcall(require, jerseyMod)
 	if not ok or type(J) ~= "table" or not J.set then return false end
 	if not jerseyBackup[char] then
 		local list = {}
@@ -374,9 +375,9 @@ local function jerseyApply(id)
 		end
 		jerseyBackup[char] = list
 	end
-	teamName = teamName or detectTeam(char)
+	teamName = detectTeam(char) or teamName
 	local ok2 = pcall(J.set, { Player = lp, Character = char, Id = id, TeamName = teamName })
-	teamName = teamName or detectTeam(char)
+	teamName = detectTeam(char) or teamName
 	return ok2
 end
 
@@ -394,11 +395,20 @@ local function jerseyRestore()
 	teamName = nil
 end
 
+bind(lp:GetPropertyChangedSignal("Team"), function()
+	teamName = nil
+	if alive and #sel.Jersey > 0 then
+		task.delay(0.5, function()
+			if alive and #sel.Jersey > 0 then pcall(jerseyApply, pickFrom("Jersey")) end
+		end)
+	end
+end)
+
 bind(lp.CharacterAdded, function(char)
 	teamName = nil
 	if char:WaitForChild("UpperTorso", 10) and #sel.Jersey > 0 then
 		task.wait(1)
-		jerseyApply(pickFrom("Jersey"))
+		if alive then jerseyApply(pickFrom("Jersey")) end
 	end
 end)
 
@@ -495,7 +505,6 @@ end
 bind(gui:GetPropertyChangedSignal("AbsoluteSize"), fit)
 task.defer(fit)
 
--- cabeçalho (arrastar a janela)
 local header = new("Frame", { Size = UDim2.new(1, 0, 0, 44), BackgroundTransparency = 1, Active = true }, win)
 new("TextLabel", {
 	Position = UDim2.fromOffset(14, 0), Size = UDim2.fromOffset(200, 44), BackgroundTransparency = 1,
@@ -553,7 +562,6 @@ end
 smallBtn("X", -10, C.red, function() win.Visible = false end)
 smallBtn("-", -44, C.raised, function() setMin(not minimized) end)
 
--- busca
 local search = new("TextBox", {
 	Position = UDim2.fromOffset(12, 0), Size = UDim2.new(1, -24, 0, 30), BackgroundColor3 = C.panel,
 	BorderSizePixel = 0, Font = Enum.Font.GothamMedium, TextSize = 12, TextColor3 = C.text,
@@ -562,15 +570,8 @@ local search = new("TextBox", {
 corner(search, 8)
 new("UIPadding", { PaddingLeft = UDim.new(0, 10) }, search)
 
--- abas
 local TABS = { { "Effects", "ScoreEffect" }, { "Cards", "PlayerCard" }, { "Balls", "Ball" }, { "Jerseys", "Jersey" }, { "Extras", nil } }
 local tabBtns = {}
 local tabRow = new("Frame", { Position = UDim2.fromOffset(12, 36), Size = UDim2.new(1, -24, 0, 28), BackgroundTransparency = 1 }, body)
 new("UIListLayout", {
-	FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 4), SortOrder = Enum.SortOrder.LayoutOrder,
-}, tabRow)
-
--- páginas
-local grid = new("ScrollingFrame", {
-	Position = UDim2.fromOffset(12, 70), Size = UDim2.new(1, -24, 0, 236), BackgroundColor3 = C.panel,
-	BorderSizePixel = 0, ScrollBarThickness = 3, ScrollBarImageColor
+	FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 4), S
