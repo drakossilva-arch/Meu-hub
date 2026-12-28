@@ -1,69 +1,69 @@
 -- dry sfx | feito por dryy
--- Nível do menu: Efeitos de pontuação, Cartões de jogador, Bolas, Uniformes + Extras (spoofers/diversos)
+-- Menu leve: Score Effects, Playercards, Balls, Jerseys + Extras (spoofers/misc)
 -- Ícone flutuante azul "R" abre/fecha o menu (arraste para mover). RightShift também abre/fecha.
 
-Jogadores locais = jogo:ObterServiço("Jogadores")
+local Players = game:GetService("Players")
 local RS = game:GetService("ReplicatedStorage")
 local UIS = game:GetService("UserInputService")
 local TS = game:GetService("TweenService")
 local lp = Players.LocalPlayer
 
-ambiente local = (tipo(getgenv) == "função" e getgenv()) ou _G
-se type(env.DRYSFX_UNLOAD) == "function" então pcall(env.DRYSFX_UNLOAD) fim
+local env = (type(getgenv) == "function" and getgenv()) or _G
+if type(env.DRYSFX_UNLOAD) == "function" then pcall(env.DRYSFX_UNLOAD) end
 
-conexões locais = {}
-função local bind(sig, fn)
+local conns = {}
+local function bind(sig, fn)
 	local c = sig:Connect(fn)
 	conns[#conns + 1] = c
-	retornar c
-fim
-local vivo = verdadeiro
+	return c
+end
+local alive = true
 
-função local nova(cls, props, parent)
+local function new(cls, props, parent)
 	local o = Instance.new(cls)
-	para k, v em pares(props) faça o[k] = v fim
-	o.Parent = pai
-	retornar o
-fim
-função local corner(o, r) retorna novo("UICorner", { CornerRadius = UDim.new(0, r) }, o) fim
-função local stroke(o, c, t)
-	retornar novo("UIStroke", { Color = c, Thickness = t ou 1, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, o)
-fim
-função local guiParent()
+	for k, v in pairs(props) do o[k] = v end
+	o.Parent = parent
+	return o
+end
+local function corner(o, r) return new("UICorner", { CornerRadius = UDim.new(0, r) }, o) end
+local function stroke(o, c, t)
+	return new("UIStroke", { Color = c, Thickness = t or 1, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, o)
+end
+local function guiParent()
 	local p
 	pcall(function() p = (type(gethui) == "function" and gethui()) or game:GetService("CoreGui") end)
-	retornar p ou lp:WaitForChild("PlayerGui")
-fim
+	return p or lp:WaitForChild("PlayerGui")
+end
 
 local C = {
 	bg = Color3.fromRGB(12, 17, 30),
-	painel = Color3.fromRGB(18, 24, 42),
-	elevado = Color3.fromRGB(28, 37, 62),
-	afundado = Color3.fromRGB(8, 12, 22),
-	acento = Color3.fromRGB(50, 115, 240),
-	linha = Color3.fromRGB(40, 62, 115),
-	texto = Color3.fromRGB(245, 248, 255),
+	panel = Color3.fromRGB(18, 24, 42),
+	raised = Color3.fromRGB(28, 37, 62),
+	sunken = Color3.fromRGB(8, 12, 22),
+	accent = Color3.fromRGB(50, 115, 240),
+	line = Color3.fromRGB(40, 62, 115),
+	text = Color3.fromRGB(245, 248, 255),
 	sub = Color3.fromRGB(170, 185, 215),
-	vermelho = Color3.fromRGB(200, 50, 70),
-	verde = Color3.fromRGB(70, 190, 120),
+	red = Color3.fromRGB(200, 50, 70),
+	green = Color3.fromRGB(70, 190, 120),
 }
 
----------------------------------------------------------------- Introdução
+---------------------------------------------------------------- Intro
 do
 	local sg = new("ScreenGui", { Name = "dryysplash", IgnoreGuiInset = true, ResetOnSpawn = false, DisplayOrder = 10000 }, guiParent())
-	-- tela preta amenize tudo
-	local preto = novo("Quadro", {
-		Tamanho = UDim2.fromScale(1, 1), CorFundo3 = Color3.new(0, 0, 0),
+	-- tela preta cobrindo tudo
+	local black = new("Frame", {
+		Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(0, 0, 0),
 		BackgroundTransparency = 0, BorderSizePixel = 0, Active = true,
 	}, sg)
 	-- texto bem grande (se ajusta ao tamanho da tela)
 	local big = new("TextLabel", {
-		PontoAncora = Vector2.new(0.5, 0.5), Posição = UDim2.fromScale(0.5, 0.5),
-		Tamanho = UDim2.fromScale(0.92, 0.4), Transparência de fundo = 1,
-		Fonte = Enum.Font.GothamBlack, TextScaled = true, TextColor3 = Color3.new(1, 1, 1),
-		TextTransparency = 1, Text = "Feito por seco",
-	}, preto)
-	novo("UITextSizeConstraint", { MaxTextSize = 200, MinTextSize = 20 }, grande)
+		AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.fromScale(0.92, 0.4), BackgroundTransparency = 1,
+		Font = Enum.Font.GothamBlack, TextScaled = true, TextColor3 = Color3.new(1, 1, 1),
+		TextTransparency = 1, Text = "Feito por dryy",
+	}, black)
+	new("UITextSizeConstraint", { MaxTextSize = 200, MinTextSize = 20 }, big)
 	local glow = new("UIStroke", { Color = C.accent, Thickness = 3, Transparency = 1 }, big)
 
 	-- tela preta por 2,5 segundos, com o texto aparecendo logo no começo
@@ -75,492 +75,502 @@ do
 	TS:Create(black, TweenInfo.new(0.3), { BackgroundTransparency = 1 }):Play()
 	task.wait(0.35)
 	sg:Destroy()
-fim
+end
 
 ---------------------------------------------------------------- Dados dos itens
-local CATS = { "EfeitoPontuação", "CartaJogador", "Bola", "Camisa" }
-local CAT_LABEL = { ScoreEffect = "Efeitos", PlayerCard = "Cartões de Jogador", Ball = "Bolas", Jersey = "Camisas" }
-itens locais = { ScoreEffect = {}, PlayerCard = {}, Ball = {}, Jersey = {} }
+local CATS = { "ScoreEffect", "PlayerCard", "Ball", "Jersey" }
+local CAT_LABEL = { ScoreEffect = "Effects", PlayerCard = "Playercards", Ball = "Balls", Jersey = "Jerseys" }
+local items = { ScoreEffect = {}, PlayerCard = {}, Ball = {}, Jersey = {} }
 local sel = { ScoreEffect = {}, PlayerCard = {}, Ball = {}, Jersey = {} } -- {id,name,pct}
 
-função local collect()
+local function collect()
 	local ok, Item = pcall(require, RS.Content.Item)
 	local ents = RS.Content.Item:FindFirstChild("Entities")
-	se ok e type(Item) == "table" e Item.Type e ents então
-		para _, m em ipairs(ents:GetChildren()) faça
-			Se m:IsA("ModuleScript") então
+	if ok and type(Item) == "table" and Item.Type and ents then
+		for _, m in ipairs(ents:GetChildren()) do
+			if m:IsA("ModuleScript") then
 				local ok2, d = pcall(require, m)
-				se ok2 e type(d) == "table" e d.Type então
-					para _, gato em ipairs(CATS) faça
-						se d.Type == Item.Type[cat] então
-							local l = itens[cat]
+				if ok2 and type(d) == "table" and d.Type then
+					for _, cat in ipairs(CATS) do
+						if d.Type == Item.Type[cat] then
+							local l = items[cat]
 							l[#l + 1] = { id = m.Name, name = tostring(d.DisplayName or d.Name or m.Name) }
-						fim
-					fim
-				fim
-			fim
-		fim
-	fim
-	ativos locais = RS:FindFirstChild("Assets")
-	para _, gato em ipairs(CATS) faça
-		se #itens[cat] == ​​0 e ativos então
+						end
+					end
+				end
+			end
+		end
+	end
+	local assets = RS:FindFirstChild("Assets")
+	for _, cat in ipairs(CATS) do
+		if #items[cat] == 0 and assets then
 			local f = assets:FindFirstChild(cat)
-			se f então
-				para _, c em ipairs(f:GetChildren()) faça
+			if f then
+				for _, c in ipairs(f:GetChildren()) do
 					items[cat][#items[cat] + 1] = { id = c.Name, name = c.Name }
-				fim
-			fim
-		fim
-		tabela.sort(itens[cat], função(x, y) retorna x.nome:minúsculo() < y.nome:minúsculo() fim)
-	fim
-fim
-pcall (cobrar)
+				end
+			end
+		end
+		table.sort(items[cat], function(x, y) return x.name:lower() < y.name:lower() end)
+	end
+end
+pcall(collect)
 
-função local pickFrom(cat)
+local function pickFrom(cat)
 	local l = sel[cat]
-	se #l == 0 então retorne nil fim
-	total local = 0
-	para _, e em ipairs(l) faça total = total + e.pct fim
-	Se total <= 0 então retorne l[math.random(#l)].id fim
+	if #l == 0 then return nil end
+	local total = 0
+	for _, e in ipairs(l) do total = total + e.pct end
+	if total <= 0 then return l[math.random(#l)].id end
 	local r = math.random() * total
-	para _, e em ipairs(l) faça
+	for _, e in ipairs(l) do
 		r = r - e.pct
-		se r <= 0 então retorne e.id fim
-	fim
+		if r <= 0 then return e.id end
+	end
 	return l[#l].id
-fim
+end
 
----------------------------------------------------------------- Efeito de pontuação (HitGround)
+---------------------------------------------------------------- Score Effect (HitGround)
 local HG = {}
-função local localInvolved(args)
-	nome local = lp.Nome
-	para i = 1, args.n faça
+local function localInvolved(args)
+	local name = lp.Name
+	for i = 1, args.n do
 		local v = args[i]
-		se v ~= nil e typeof(v) ~= "boolean" e typeof(v) ~= "number" e tostring(v) == name então
-			retornar verdadeiro
-		fim
-	fim
-	retornar falso
-fim
-função local myPoint(pos)
-	se typeof(pos) ~= "Vector3" então retorne falso fim
-	mapa local = espaço de trabalho:EncontrarPrimeiroFilho("Mapa")
-	tribunal local = mapa e mapa:FindFirstChild("Tribunal")
-	se for tribunal então
+		if v ~= nil and typeof(v) ~= "boolean" and typeof(v) ~= "number" and tostring(v) == name then
+			return true
+		end
+	end
+	return false
+end
+local function myPoint(pos)
+	if typeof(pos) ~= "Vector3" then return false end
+	local map = workspace:FindFirstChild("Map")
+	local court = map and map:FindFirstChild("Court")
+	if court then
 		local half = court.Size * 0.5 + Vector3.new(2.5, 0, 2.5)
-		se math.abs(pos.X - court.Position.X) > half.X ou math.abs(pos.Z - court.Position.Z) > half.Z então
-			retornar falso
-		fim
-	fim
-	local net = map e map:FindFirstChild("BallCollideOnly") e map.BallCollideOnly:FindFirstChild("Net")
-	Se não for líquido, retorne verdadeiro. Fim.
-	local idx = lp.Team e lp.Team:GetAttribute("Index")
-	sinal local
-	se idx == 1 então sign = 1
-	senão se idx == 2 então sign = -1
-	outro
-		local root = lp.Character e lp.Character:FindFirstChild("HumanoidRootPart")
-		Se não for raiz, retorne verdadeiro.
-		sinal = (root.Position.Z < net.Position.Z) e 1 ou -1
-	fim
-	retornar (pos.Z - net.Position.Z) * sinal > 0
-fim
+		if math.abs(pos.X - court.Position.X) > half.X or math.abs(pos.Z - court.Position.Z) > half.Z then
+			return false
+		end
+	end
+	local net = map and map:FindFirstChild("BallCollideOnly") and map.BallCollideOnly:FindFirstChild("Net")
+	if not net then return true end
+	local idx = lp.Team and lp.Team:GetAttribute("Index")
+	local sign
+	if idx == 1 then sign = 1
+	elseif idx == 2 then sign = -1
+	else
+		local root = lp.Character and lp.Character:FindFirstChild("HumanoidRootPart")
+		if not root then return true end
+		sign = (root.Position.Z < net.Position.Z) and 1 or -1
+	end
+	return (pos.Z - net.Position.Z) * sign > 0
+end
 
-função local wrapRemote(store, remote, handler)
-	Se store.own ou type(getconnections) ~= "function" então retorne store.own ~= nil fim
-	local ok, lista = pcall(getconnections, remote.OnClientEvent)
-	Se não estiver tudo bem ou o tipo (lista) for diferente de "tabela", retorne falso.
-	origem local = {}
-	para _, c em ipairs(lista) faça
-		se type(c.Function) == "function" então orig[#orig + 1] = c fim
-	fim
-	se #orig == 0 então retorne falso fim
-	para _, c em ipairs(orig) faça pcall(function() c:Disable() fim) fim
+local function wrapRemote(store, remote, handler)
+	if store.own or type(getconnections) ~= "function" then return store.own ~= nil end
+	local ok, list = pcall(getconnections, remote.OnClientEvent)
+	if not ok or type(list) ~= "table" then return false end
+	local orig = {}
+	for _, c in ipairs(list) do
+		if type(c.Function) == "function" then orig[#orig + 1] = c end
+	end
+	if #orig == 0 then return false end
+	for _, c in ipairs(orig) do pcall(function() c:Disable() end) end
 	store.orig = orig
 	store.own = remote.OnClientEvent:Connect(function(...)
-		argumentos locais = tabela.pack(...)
+		local args = table.pack(...)
 		pcall(handler, args)
-		para _, c em ipairs(orig) faça
-			tarefa.spawn(c.Function, tabela.unpack(args, 1, args.n))
-		fim
-	fim)
-	retornar verdadeiro
-fim
-função local unwrapRemote(store)
-	se store.own então store.own:Desconectar() store.own = nil fim
-	para _, c em ipairs(store.orig ou {}) faça pcall(function() c:Enable() fim) fim
+		for _, c in ipairs(orig) do
+			task.spawn(c.Function, table.unpack(args, 1, args.n))
+		end
+	end)
+	return true
+end
+local function unwrapRemote(store)
+	if store.own then store.own:Disconnect() store.own = nil end
+	for _, c in ipairs(store.orig or {}) do pcall(function() c:Enable() end) end
 	store.orig = nil
-fim
+end
 
-função local knitService(caminho)
+local function knitService(path)
 	local ok, r = pcall(function()
-		nó local = RS.Packages._Index["sleitnick_knit@1.7.0"].knit.Services
-		para _, n em ipairs(caminho) faça nó = nó[n] fim
-		nó de retorno
-	fim)
-	retornar ok e r ou nulo
-fim
+		local node = RS.Packages._Index["sleitnick_knit@1.7.0"].knit.Services
+		for _, n in ipairs(path) do node = node[n] end
+		return node
+	end)
+	return ok and r or nil
+end
 
 local effStore = {}
-função local ensureEffectHook()
-	Se effStore.own então retorne fim
-	local remoto = knitService({ "BallService", "RE", "HitGround" })
-	Se não for remoto, retorne ao fim.
+local function ensureEffectHook()
+	if effStore.own then return end
+	local remote = knitService({ "BallService", "RE", "HitGround" })
+	if not remote then return end
 	wrapRemote(effStore, remote, function(args)
-		Se #sel.ScoreEffect == 0, então retorne.
-		se não (localInvolved(args) e myPoint(args[1])) então retorne fim
+		if #sel.ScoreEffect == 0 then return end
+		if not (localInvolved(args) and myPoint(args[1])) then return end
 		local eff = pickFrom("ScoreEffect")
-		se não for efetivo, retorne fim
-		se eff == "GroundHit1" ou eff == "GroundHit2" então
+		if not eff then return end
+		if eff == "GroundHit1" or eff == "GroundHit2" then
 			args[2] = (eff == "GroundHit2")
 			args[5] = nil
-		outro
+		else
 			args[2] = true
 			args[5] = eff
-		fim
-	fim)
-fim
+		end
+	end)
+end
 
 ---------------------------------------------------------------- PlayerCard (OnFlashCard)
 local cardStore = {}
-função local ensureCardHook()
-	Se cardStore.own então retorne fim
-	local remoto = knitService({ "PlayerCardService", "RE", "OnFlashCard" })
-	Se não for remoto, retorne ao fim.
+local function ensureCardHook()
+	if cardStore.own then return end
+	local remote = knitService({ "PlayerCardService", "RE", "OnFlashCard" })
+	if not remote then return end
 	wrapRemote(cardStore, remote, function(args)
-		Se #sel.PlayerCard == 0 então retorne fim
+		if #sel.PlayerCard == 0 then return end
 		local p = args[1]
-		se type(p) ~= "table" então retorne fim
-		mina local = falso
-		para i = 1, args.n faça
+		if type(p) ~= "table" then return end
+		local mine = false
+		for i = 1, args.n do
 			local v = args[i]
-			se v == lp ou (tipo(v) == "mesa" e v.Jogador == lp) então mine = true break end
-		fim
-		Se não for meu, devolva o final.
+			if v == lp or (type(v) == "table" and v.Player == lp) then mine = true break end
+		end
+		if not mine then return end
 		local pid = type(p.Context) == "table" and p.Context.PlacementId or nil
-		se pid == nil ou pid == "PontoAvaliado" então
-			cópia local = tabela.clone(p)
+		if pid == nil or pid == "ScoredPoint" then
+			local copy = table.clone(p)
 			copy.PlayerCardItemId = pickFrom("PlayerCard")
-			args[1] = copiar
-		fim
-	fim)
-fim
+			args[1] = copy
+		end
+	end)
+end
 
----------------------------------------------------------------- Bola
+---------------------------------------------------------------- Ball
 local BALL_TAG = "dsfx_" .. tostring(math.random(100000, 999999))
 local ballState = setmetatable({}, { __mode = "k" })
 
-função local ballClear(m)
+local function ballClear(m)
 	local st = ballState[m]
-	se não st então retorne fim
-	se st.clone então st.clone:Destroy() fim
-	para inst, s em pares(st.salvo) faça
-		se inst.Parent então pcall(function() inst[s.field] = s.value end) fim
-	fim
+	if not st then return end
+	if st.clone then st.clone:Destroy() end
+	for inst, s in pairs(st.saved) do
+		if inst.Parent then pcall(function() inst[s.field] = s.value end) end
+	end
 	ballState[m] = nil
-fim
+end
 
-função local ballApply(m)
-	id local = pickFrom("Ball")
-	Se não for um ID, retorne o fim.
-	pasta local = RS:FindFirstChild("Assets") e RS.Assets:FindFirstChild("Ball")
-	local tpl = pasta e pasta:FindFirstChild(id)
-	base local = m.PrimaryPart ou m:FindFirstChildWhichIsA("BasePart")
-	se não (tpl e base) então retorne fim
+local function ballApply(m)
+	local id = pickFrom("Ball")
+	if not id then return end
+	local folder = RS:FindFirstChild("Assets") and RS.Assets:FindFirstChild("Ball")
+	local tpl = folder and folder:FindFirstChild(id)
+	local base = m.PrimaryPart or m:FindFirstChildWhichIsA("BasePart")
+	if not (tpl and base) then return end
 	ballClear(m)
-	local salvo = {}
-	função local salvar(inst, campo, valor)
+	local saved = {}
+	local function save(inst, field, value)
 		saved[inst] = { field = field, value = inst[field] }
-		inst[campo] = valor
-	fim
-	para _, d em ipairs(m:GetDescendants()) faça
-		se d:IsA("BasePart") então salve(d, "Transparência", 1)
-		senão se d:IsA("Decalque") ou d:IsA("Textura") então salve(d, "Transparência", 1)
-		senão se d:IsA("Trail") ou d:IsA("ParticleEmitter") ou d:IsA("Beam") ou d:IsA("Light")
-			ou d:IsA("Fumaça") ou d:IsA("Fogo") ou d:IsA("Faíscas") então salve(d, "Ativado", falso)
-		fim
-	fim
-	clone local = tpl:Clone()
+		inst[field] = value
+	end
+	for _, d in ipairs(m:GetDescendants()) do
+		if d:IsA("BasePart") then save(d, "Transparency", 1)
+		elseif d:IsA("Decal") or d:IsA("Texture") then save(d, "Transparency", 1)
+		elseif d:IsA("Trail") or d:IsA("ParticleEmitter") or d:IsA("Beam") or d:IsA("Light")
+			or d:IsA("Smoke") or d:IsA("Fire") or d:IsA("Sparkles") then save(d, "Enabled", false)
+		end
+	end
+	local clone = tpl:Clone()
 	clone.Name = BALL_TAG
 	clone.Parent = m
-	partes locais = {}
-	se clone:IsA("BasePart") então parts[#parts + 1] = clone fim
-	para _, d em ipairs(clone:GetDescendants()) faça
-		se d:IsA("BasePart") então partes[#partes + 1] = d fim
-	fim
+	local parts = {}
+	if clone:IsA("BasePart") then parts[#parts + 1] = clone end
+	for _, d in ipairs(clone:GetDescendants()) do
+		if d:IsA("BasePart") then parts[#parts + 1] = d end
+	end
 	-- centraliza a maior parte "redonda" na bola original
 	local main = clone:IsA("Model") and clone.PrimaryPart or nil
-	se não for principal então
-		melhor local
-		para _, p em ipairs(partes) faça
-			local v = p.Tamanho.X * p.Tamanho.Y * p.Tamanho.Z
-			se p:IsA("Part") e p.Shape == Enum.PartType.Ball então v = v * 6 fim
-			se não melhor ou v > melhor então principal, melhor = p, v fim
-		fim
-	fim
-	se principal então
+	if not main then
+		local best
+		for _, p in ipairs(parts) do
+			local v = p.Size.X * p.Size.Y * p.Size.Z
+			if p:IsA("Part") and p.Shape == Enum.PartType.Ball then v = v * 6 end
+			if not best or v > best then main, best = p, v end
+		end
+	end
+	if main then
 		local off = clone:GetPivot():ToObjectSpace(main.CFrame)
 		clone:PivotTo(base.CFrame * off:Inverse())
-	outro
+	else
 		clone:PivotTo(base.CFrame)
-	fim
-	para _, p em ipairs(partes) faça
+	end
+	for _, p in ipairs(parts) do
 		p.Anchored = false
 		p.CanCollide = false
 		p.CanQuery = false
 		p.CanTouch = false
 		p.Massless = true
-		novo("WeldConstraint", { Part0 = base, Part1 = p }, p)
-	fim
+		new("WeldConstraint", { Part0 = base, Part1 = p }, p)
+	end
 	ballState[m] = { clone = clone, saved = saved }
-fim
+end
 
-função local refreshBalls()
-	para _, m em ipairs(workspace:GetChildren()) faça
-		se m:IsA("Model") e m.Name:match("^CLIENT_BALL_") então
+local function refreshBalls()
+	for _, m in ipairs(workspace:GetChildren()) do
+		if m:IsA("Model") and m.Name:match("^CLIENT_BALL_") then
 			ballClear(m)
-			se #sel.Ball > 0 então pcall(ballApply, m) fim
-		fim
-	fim
-fim
+			if #sel.Ball > 0 then pcall(ballApply, m) end
+		end
+	end
+end
 bind(workspace.ChildAdded, function(c)
-	se #sel.Ball == 0 ou não c:IsA("Model") ou não c.Name:match("^CLIENT_BALL_") então retorne fim
+	if #sel.Ball == 0 or not c:IsA("Model") or not c.Name:match("^CLIENT_BALL_") then return end
 	task.spawn(function()
-		para _ = 1, 40 faça
-			se c.PrimaryPart ou c:FindFirstChildWhichIsA("BasePart") então interrompa o processo
+		for _ = 1, 40 do
+			if c.PrimaryPart or c:FindFirstChildWhichIsA("BasePart") then break end
 			task.wait(0.05)
-		fim
-		se c.Parent e #sel.Ball > 0 então pcall(ballApply, c) fim
-	fim)
-fim)
+		end
+		if c.Parent and #sel.Ball > 0 then pcall(ballApply, c) end
+	end)
+end)
 
 ---------------------------------------------------------------- Jersey
 local jerseyBackup = {}
-nome da equipe local
+local teamName
 
-função local detectTeam(char)
-	camisa local = char:FindFirstChildOfClass("Camisa")
-	pasta local = RS:FindFirstChild("Assets") e RS.Assets:FindFirstChild("Jersey")
-	se não (camisa e pasta) então retorne nulo fim
-	para _, grp em ipairs(folder:GetChildren()) faça
-		para _, j em ipairs(grp:GetChildren()) faça
-			local s = j:FindFirstChild("Camisa")
-			Se s e s:IsA("Shirt") e s.ShirtTemplate == shirt.ShirtTemplate então retorne j.Name fim
-		fim
-	fim
-	retornar nulo
-fim
+local function detectTeam(char)
+	local shirt = char:FindFirstChildOfClass("Shirt")
+	local folder = RS:FindFirstChild("Assets") and RS.Assets:FindFirstChild("Jersey")
+	if not (shirt and folder) then return nil end
+	for _, grp in ipairs(folder:GetChildren()) do
+		for _, j in ipairs(grp:GetChildren()) do
+			local s = j:FindFirstChild("Shirt")
+			if s and s:IsA("Shirt") and s.ShirtTemplate == shirt.ShirtTemplate then return j.Name end
+		end
+	end
+	return nil
+end
 
-função local jerseyStrip(char)
-	para _, d em ipairs(char:GetChildren()) faça
-		se d.Name == "JerseyFront" ou d.Name == "JerseyBack" ou d.Name == "_jerseyInstances"
-			ou d:IsA("Roupa") ou d:IsA("Estampa de Camiseta") então
+local function jerseyStrip(char)
+	for _, d in ipairs(char:GetChildren()) do
+		if d.Name == "JerseyFront" or d.Name == "JerseyBack" or d.Name == "_jerseyInstances"
+			or d:IsA("Clothing") or d:IsA("ShirtGraphic") then
 			d:Destroy()
-		fim
-	fim
-fim
+		end
+	end
+end
 
-função local jerseyApply(id)
-	caractere local = lp.Character
-	se não (char e char:FindFirstChild("UpperTorso") e id) então retorne falso fim
+local function jerseyApply(id)
+	local char = lp.Character
+	if not (char and char:FindFirstChild("UpperTorso") and id) then return false end
 	local ok, J = pcall(require, RS.Tools.Jersey)
-	se não estiver ok ou type(J) ~= "table" ou não for J.set então retorne falso fim
-	se não jerseyBackup[char] então
-		lista local = {}
-		para _, d em ipairs(char:GetChildren()) faça
-			se d.Name == "JerseyFront" ou d.Name == "JerseyBack" ou d:IsA("Clothing") ou d:IsA("ShirtGraphic") então
-				lista[#lista + 1] = d:Clone()
-			fim
-		fim
-		jerseyBackup[char] = lista
-	fim
-	teamName = teamName ou detectTeam(char)
+	if not ok or type(J) ~= "table" or not J.set then return false end
+	if not jerseyBackup[char] then
+		local list = {}
+		for _, d in ipairs(char:GetChildren()) do
+			if d.Name == "JerseyFront" or d.Name == "JerseyBack" or d:IsA("Clothing") or d:IsA("ShirtGraphic") then
+				list[#list + 1] = d:Clone()
+			end
+		end
+		jerseyBackup[char] = list
+	end
+	teamName = teamName or detectTeam(char)
 	local ok2 = pcall(J.set, { Player = lp, Character = char, Id = id, TeamName = teamName })
-	teamName = teamName ou detectTeam(char)
-	retornar ok2
-fim
+	teamName = teamName or detectTeam(char)
+	return ok2
+end
 
-função local jerseyRestore()
-	caractere local = lp.Character
-	lista local = char e jerseyBackup[char]
-	Se não for uma lista, retorne ao fim.
+local function jerseyRestore()
+	local char = lp.Character
+	local list = char and jerseyBackup[char]
+	if not list then return end
 	jerseyStrip(char)
-	para _, d em ipairs(lista) faça
+	for _, d in ipairs(list) do
 		local c = d:Clone()
-		se c:IsA("SurfaceGui") então c.Adornee = char:FindFirstChild("UpperTorso") fim
+		if c:IsA("SurfaceGui") then c.Adornee = char:FindFirstChild("UpperTorso") end
 		c.Parent = char
-	fim
+	end
 	jerseyBackup[char] = nil
-	teamName = nulo
-fim
+	teamName = nil
+end
 
 bind(lp.CharacterAdded, function(char)
-	teamName = nulo
-	se char:WaitForChild("UpperTorso", 10) e #sel.Jersey > 0 então
+	teamName = nil
+	if char:WaitForChild("UpperTorso", 10) and #sel.Jersey > 0 then
 		task.wait(1)
 		jerseyApply(pickFrom("Jersey"))
-	fim
-fim)
+	end
+end)
 
----------------------------------------------------------------- Extras: falsificadores e outros
+---------------------------------------------------------------- Extras: spoofers e misc
 local X = { lvlOn = false, lvl = "1", nameOn = false, name = "dry sfx", fps = false }
 local hooked = setmetatable({}, { __mode = "k" })
 
-função local holdText(lbl, getter)
-	se hooked[lbl] então retorne fim
+local function holdText(lbl, getter)
+	if hooked[lbl] then return end
 	hooked[lbl] = true
 	bind(lbl:GetPropertyChangedSignal("Text"), function()
-		local quer = getter()
-		Se quiser e lbl.Text ~= querer então lbl.Text = querer fim
-	fim)
-fim
-função local setText(lbl, getter)
-	local quer = getter()
-	se quiser e lbl e lbl.Parent então
-		Se lbl.Text ~= querer então lbl.Text = querer fim
+		local want = getter()
+		if want and lbl.Text ~= want then lbl.Text = want end
+	end)
+end
+local function setText(lbl, getter)
+	local want = getter()
+	if want and lbl and lbl.Parent then
+		if lbl.Text ~= want then lbl.Text = want end
 		holdText(lbl, getter)
-	fim
-fim
-função local lvlNum() retorna X.lvlOn e tostring(X.lvl):match("%d+") ou nil fim
+	end
+end
+local function lvlNum() return X.lvlOn and tostring(X.lvl):match("%d+") or nil end
 
-função local applyExtras()
-	Se não estiver vivo, retorne ao fim.
-	caractere local = lp.Character
-	local nt = char e char:FindFirstChild("Nametag")
-	Se X.nameOn então
-		local pn = nt e nt:FindFirstChild("PlayerName")
-		se pn e pn:IsA("TextLabel") então
+local function applyExtras()
+	if not alive then return end
+	local char = lp.Character
+	local nt = char and char:FindFirstChild("Nametag")
+	if X.nameOn then
+		local pn = nt and nt:FindFirstChild("PlayerName")
+		if pn and pn:IsA("TextLabel") then
 			setText(pn, function() return X.nameOn and X.name or nil end)
-		fim
-	fim
-	se lvlNum() então
-		local c = nt e nt:FindFirstChild("Container")
-		local pl = c e c:FindFirstChild("PlayerLvl")
-		se pl e pl:IsA("TextLabel") então
-			setText(pl, function() local n = lvlNum() return n and ("Nível " .. n .. " - ") or nil end)
-		fim
+		end
+	end
+	if lvlNum() then
+		local c = nt and nt:FindFirstChild("Container")
+		local pl = c and c:FindFirstChild("PlayerLvl")
+		if pl and pl:IsA("TextLabel") then
+			setText(pl, function() local n = lvlNum() return n and ("Lvl " .. n .. " - ") or nil end)
+		end
 		local pg = lp:FindFirstChild("PlayerGui")
-		local ui = pg e pg:FindFirstChild("Interface")
-		se ui então
-			para _, d em ipairs(ui:GetDescendants()) faça
-				se d.Name == "PlayerLevelButton" então
+		local ui = pg and pg:FindFirstChild("Interface")
+		if ui then
+			for _, d in ipairs(ui:GetDescendants()) do
+				if d.Name == "PlayerLevelButton" then
 					local a = d:FindFirstChild("Amount")
-					se a e a:IsA("TextLabel") então
+					if a and a:IsA("TextLabel") then
 						setText(a, function() local n = lvlNum() return n and ("LVL " .. n) or nil end)
-					fim
-				fim
-			fim
-		fim
-	fim
-fim
-função local restoreNametag()
-	local nt = lp.Character e lp.Character:FindFirstChild("Nametag")
-	local pn = nt e nt:FindFirstChild("PlayerName")
-	se pn e pn:IsA("TextLabel") então pn.Text = lp.DisplayName ~= "" e lp.DisplayName ou lp.Name fim
-fim
+					end
+				end
+			end
+		end
+	end
+end
+local function restoreNametag()
+	local nt = lp.Character and lp.Character:FindFirstChild("Nametag")
+	local pn = nt and nt:FindFirstChild("PlayerName")
+	if pn and pn:IsA("TextLabel") then pn.Text = lp.DisplayName ~= "" and lp.DisplayName or lp.Name end
+end
 task.spawn(function()
-	enquanto vivo
+	while alive do
 		pcall(applyExtras)
 		task.wait(2)
-	fim
-fim)
+	end
+end)
 bind(lp.CharacterAdded, function() task.wait(1.5) pcall(applyExtras) end)
 
-função local setFps(on)
-	X.fps = ligado
+local function setFps(on)
+	X.fps = on
 	pcall(function()
-		settings().Rendering.QualityLevel = on e Enum.QualityLevel.Level01 ou Enum.QualityLevel.Automatic
-	fim)
-fim
+		settings().Rendering.QualityLevel = on and Enum.QualityLevel.Level01 or Enum.QualityLevel.Automatic
+	end)
+end
 
 ---------------------------------------------------------------- UI
-gui local = novo("ScreenGui", {
-	Nome = tostring(math.random(100000, 999999)), ResetOnSpawn = false,
+local gui = new("ScreenGui", {
+	Name = tostring(math.random(100000, 999999)), ResetOnSpawn = false,
 	IgnoreGuiInset = true, DisplayOrder = 9999, ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
 }, guiParent())
 
 local win = new("Frame", {
-	PontoAncora = Vector2.new(0.5, 0.5), Posição = UDim2.fromScale(0.5, 0.5),
-	Tamanho = UDim2.fromOffset(380, 520), CorDeFundo3 = C.bg, TamanhoDaBordaPixel = 0,
-	Ativo = verdadeiro, Visível = falso,
+	AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5),
+	Size = UDim2.fromOffset(380, 520), BackgroundColor3 = C.bg, BorderSizePixel = 0,
+	Active = true, Visible = false,
 }, gui)
-canto(win, 14)
+corner(win, 14)
 stroke(win, C.accent, 1.5)
 local uiScale = new("UIScale", { Scale = 1 }, win)
-função local fit()
+local function fit()
 	local vs = gui.AbsoluteSize
-	Se vs.X < 1, então retorne.
+	if vs.X < 1 then return end
 	uiScale.Scale = math.clamp(math.min((vs.X - 16) / 380, (vs.Y - 16) / 520, 1), 0.4, 1)
-fim
+end
 bind(gui:GetPropertyChangedSignal("AbsoluteSize"), fit)
 task.defer(fit)
 
 -- cabeçalho (arrastar a janela)
-cabeçalho local = novo("Frame", { Tamanho = UDim2.new(1, 0, 0, 44), BackgroundTransparency = 1, Active = true }, win)
-novo("TextLabel", {
-	Posição = UDim2.fromOffset(14, 0), Tamanho = UDim2.fromOffset(200, 44), Transparência de fundo = 1,
-	Fonte = Enum.Font.GothamBlack, TextSize = 18, TextColor3 = C.text,
-	TextXAlinhamento = Enum.TextXAlinhamento.Esquerda, Texto = "drysfx",
-}, cabeçalho)
+local header = new("Frame", { Size = UDim2.new(1, 0, 0, 44), BackgroundTransparency = 1, Active = true }, win)
+new("TextLabel", {
+	Position = UDim2.fromOffset(14, 0), Size = UDim2.fromOffset(200, 44), BackgroundTransparency = 1,
+	Font = Enum.Font.GothamBlack, TextSize = 18, TextColor3 = C.text,
+	TextXAlignment = Enum.TextXAlignment.Left, Text = "drysfx",
+}, header)
 
-função local dragify(handle, target, onClick)
-	arrastar local, movido, iniciarEm, posiçãoInicial = falso, falso, nulo, nulo
+local function dragify(handle, target, onClick)
+	local dragging, moved, startIn, startPos = false, false, nil, nil
 	bind(handle.InputBegan, function(i)
-		Se i.UserInputType == Enum.UserInputType.MouseButton1 ou i.UserInputType == Enum.UserInputType.Touch então
-			arrastando, movido, iniciarEm, posiçãoInicial = verdadeiro, falso, i.Posição, alvo.Posição
+		if i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch then
+			dragging, moved, startIn, startPos = true, false, i.Position, target.Position
 			local ch
 			ch = i.Changed:Connect(function()
-				se i.UserInputState == Enum.UserInputState.End então
-					arrastar = falso
-					ch:Desconectar()
-					Se onClick e não movido então onClick() fim
-				fim
-			fim)
-		fim
-	fim)
+				if i.UserInputState == Enum.UserInputState.End then
+					dragging = false
+					ch:Disconnect()
+					if onClick and not moved then onClick() end
+				end
+			end)
+		end
+	end)
 	bind(UIS.InputChanged, function(i)
-		Se não estiver arrastando, retorne ao fim.
-		Se i.UserInputType == Enum.UserInputType.MouseMovement ou i.UserInputType == Enum.UserInputType.Touch então
+		if not dragging then return end
+		if i.UserInputType == Enum.UserInputType.MouseMovement or i.UserInputType == Enum.UserInputType.Touch then
 			local d = i.Position - startIn
-			se d.Magnitude > 6 então movido = verdadeiro fim
-			se movido então
+			if d.Magnitude > 6 then moved = true end
+			if moved then
 				target.Position = UDim2.new(
-					startPos.X.Scale, startPos.X.Offset + dX, startPos.Y.Scale, startPos.Y.Offset + dY
+					startPos.X.Scale, startPos.X.Offset + d.X, startPos.Y.Scale, startPos.Y.Offset + d.Y
 				)
-			fim
-		fim
-	fim)
-fim
+			end
+		end
+	end)
+end
 dragify(header, win)
 
-função local smallBtn(texto, x, cor, cb)
-	local b = novo("TextButton", {
+local function smallBtn(text, x, color, cb)
+	local b = new("TextButton", {
 		AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, x, 0, 22), Size = UDim2.fromOffset(28, 28),
-		BackgroundColor3 = cor, BorderSizePixel = 0, Font = Enum.Font.GothamBold, TextSize = 13,
-		TextColor3 = C.text, Texto = texto, AutoButtonColor = falso,
-	}, cabeçalho)
-	canto(b, 14)
+		BackgroundColor3 = color, BorderSizePixel = 0, Font = Enum.Font.GothamBold, TextSize = 13,
+		TextColor3 = C.text, Text = text, AutoButtonColor = false,
+	}, header)
+	corner(b, 14)
 	bind(b.MouseButton1Click, cb)
-	retornar b
-fim
-minimizado local = falso
-corpo local = novo("Frame", { Posição = UDim2.fromOffset(0, 44), Tamanho = UDim2.new(1, 0, 1, -44), BackgroundTransparency = 1 }, win)
-função local setMin(v)
-	minimizado = v
-	corpo.Visível = não v
-	win.Size = v e UDim2.fromOffset(380, 44) ou UDim2.fromOffset(380, 520)
-fim
+	return b
+end
+local minimized = false
+local body = new("Frame", { Position = UDim2.fromOffset(0, 44), Size = UDim2.new(1, 0, 1, -44), BackgroundTransparency = 1 }, win)
+local function setMin(v)
+	minimized = v
+	body.Visible = not v
+	win.Size = v and UDim2.fromOffset(380, 44) or UDim2.fromOffset(380, 520)
+end
 smallBtn("X", -10, C.red, function() win.Visible = false end)
-smallBtn("-", -44, C.raised, function() setMin(não minimizado) end)
+smallBtn("-", -44, C.raised, function() setMin(not minimized) end)
 
 -- busca
-pesquisa local = novo("Caixa de Texto", {
-	Posição = UDim2.fromOffset(12, 0), Tamanho = UDim2.new(1, -24, 0, 30), CorDeFundo3 = C.panel,
+local search = new("TextBox", {
+	Position = UDim2.fromOffset(12, 0), Size = UDim2.new(1, -24, 0, 30), BackgroundColor3 = C.panel,
 	BorderSizePixel = 0, Font = Enum.Font.GothamMedium, TextSize = 12, TextColor3 = C.text,
-	Texto do espaço reservado = "Pesquisar...", Cor do espaço reservado 3 = C.sub, Limpar texto ao focar = falso, Texto = "",
+	PlaceholderText = "Search...", PlaceholderColor3 = C.sub, ClearTextOnFocus = false, Text = "",
 }, body)
-canto(pesquisa, 8)
-novo("UIPadding", { PaddingLeft = UDim.new(0, 10) }, pesquisa)
+corner(search, 8)
+new("UIPadding", { PaddingLeft = UDim.new(0, 10) }, search)
 
 -- abas
-local TABS = { { "Efeitos", "EfeitoPontuação" }, { "Cartas", "CartaJogador" }, { "Bolas", "Bola"
+local TABS = { { "Effects", "ScoreEffect" }, { "Cards", "PlayerCard" }, { "Balls", "Ball" }, { "Jerseys", "Jersey" }, { "Extras", nil } }
+local tabBtns = {}
+local tabRow = new("Frame", { Position = UDim2.fromOffset(12, 36), Size = UDim2.new(1, -24, 0, 28), BackgroundTransparency = 1 }, body)
+new("UIListLayout", {
+	FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 4), SortOrder = Enum.SortOrder.LayoutOrder,
+}, tabRow)
+
+-- páginas
+local grid = new("ScrollingFrame", {
+	Position = UDim2.fromOffset(12, 70), Size = UDim2.new(1, -24, 0, 236), BackgroundColor3 = C.panel,
+	BorderSizePixel = 0, ScrollBarThickness = 3, ScrollBarImageColor
